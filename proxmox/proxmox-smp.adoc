@@ -88,6 +88,83 @@ EOF
 
 * Proxmox hosts and ONTAP storage are network reachable from the SMP host.
 
+=== ONTAP user permissions
+
+SMP manages ONTAP through the ONTAP REST API. Instead of using the cluster `admin` or SVM `vsadmin` account, create a dedicated ONTAP user with a custom REST role that grants only the access SMP requires.
+
+[cols="2,1,2",options="header"]
+|===
+| REST API endpoint
+| Access
+| Used for
+
+| /api/cluster
+| readonly
+| Discovery
+
+| /api/storage/aggregates
+| readonly
+| Selecting an aggregate during provisioning
+
+| /api/svm/svms
+| readonly
+| Discovery and SVM selection
+
+| /api/network/ip/interfaces
+| readonly
+| Selecting the preferred data LIF
+
+| /api/storage/volumes
+| all
+| Volume provisioning, resize, snapshots, snapshot restore, and anti-ransomware settings
+
+| /api/protocols/nfs/export-policies
+| all
+| Creating and updating export policies
+
+| /api/storage/luns
+| all
+| LUN provisioning, restore, and cleanup of cloned LUNs
+
+| /api/protocols/san/igroups
+| all
+| Creating and selecting initiator groups
+
+| /api/protocols/san/lun-maps
+| all
+| Mapping LUNs to Proxmox hosts
+
+| /api/storage/file/clone
+| all
+| VM cloning and file-level restore
+
+| /api/snapmirror/relationships
+| all
+| Updating SnapMirror or SnapVault after backup
+
+| /api/storage/snaplock/compliance-clocks
+| readonly
+| Validating Snapshot locking prerequisites
+|===
+
+To create the role and user, complete the following steps on the ONTAP cluster:
+
+. Create the REST role, repeating the command for each endpoint in the table:
++
+[source,cli]
+----
+security login rest-role create -vserver <cluster_or_svm_name> -role smp_role -api /api/storage/volumes -access all
+----
+
+. Create the SMP user and assign the role:
++
+[source,cli]
+----
+security login create -vserver <cluster_or_svm_name> -user-or-group-name smp_user -application http -authentication-method password -role smp_role
+----
+
+When you add ONTAP to SMP by using the SVM management LIF, cluster-scoped endpoints such as `/api/cluster` and `/api/storage/aggregates` aren't available. Assign the aggregates that SMP can use to the SVM by using the `vserver add-aggregates` command.
+
 == Install and set up Storage Manager for Proxmox
 
 To get started with SMP, use a Windows operating system on a designated virtual machine. SMP can be run on Windows Server 2019, 2022, and 2025.
@@ -153,6 +230,7 @@ Ensure the following prerequisites are met:
 * SMP is installed
 * SMP instance has connectivity to the Proxmox nodes and storage systems
 * ONTAP cluster to provide NFS or iSCSI storage pools
+* An ONTAP user with the required permissions. For details, see <<ONTAP user permissions>>.
 * DNS resolution is in place when using DNS names. Otherwise, use IP addresses for discovery.
 * The environment has supported versions of Proxmox Virtual Environment servers
 
@@ -804,6 +882,13 @@ Cluster health is shown prominently, indicating the status of all connected node
 ====
 image::proxmox-smp-image45.png[SMP Dashboard showing cluster health, VM distribution, and resource utilization]
 ====
+
+=== Alerting
+
+SMP doesn't send email or other notifications for failed jobs. Use Process Logs to review job status. For proactive alerting, configure notifications on the storage and hypervisor layers:
+
+* *ONTAP*: Configure EMS event notifications to send email or syslog alerts for volume capacity, Snapshot, SnapMirror, and anti-ransomware events. For details, see link:https://docs.netapp.com/us-en/ontap/error-messages/configure-ems-notifications-concept.html[Configure EMS event notifications^].
+* *Proxmox VE*: Configure notification targets (SMTP, sendmail, or webhook) and matchers in the Proxmox VE notification system to receive alerts for node and storage events. For details, see the link:https://pve.proxmox.com/pve-docs/chapter-notifications.html[Proxmox VE notifications documentation^].
 
 == Summary
 Storage Manager for Proxmox delivers a streamlined and unified way to manage protection, cloning, and recovery operations across Proxmox environments. By integrating directly with ONTAP, the solution brings the efficiency, reliability, and performance of enterprise-class storage into everyday VM workflows. ONTAP's space-efficient snapshots, rapid cloning capabilities, and built-in replication provide consistent and predictable data protection, while SMP simplifies these capabilities into an intuitive, task-focused interface.
