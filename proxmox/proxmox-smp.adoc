@@ -92,7 +92,9 @@ EOF
 
 SMP manages ONTAP through the ONTAP REST API. Instead of using the cluster `admin` or SVM `vsadmin` account, create a dedicated ONTAP user with a custom REST role that grants only the access SMP requires.
 
-[cols="2,1,2",options="header"]
+Access to an endpoint also applies to the endpoints under it. For example, access to `/api/storage/volumes` includes volume snapshots and volume files.
+
+[cols="2,1,3",options="header"]
 |===
 | REST API endpoint
 | Access
@@ -100,56 +102,60 @@ SMP manages ONTAP through the ONTAP REST API. Instead of using the cluster `admi
 
 | /api/cluster
 | readonly
-| Discovery
-
-| /api/storage/aggregates
-| readonly
-| Selecting an aggregate during provisioning
+| Adding ONTAP, discovery, job status, and daily AutoSupport metrics
 
 | /api/svm/svms
 | readonly
 | Discovery and SVM selection
 
+| /api/storage/aggregates
+| readonly
+| Selecting an aggregate during provisioning
+
 | /api/network/ip/interfaces
 | readonly
-| Selecting the preferred data LIF
+| Selecting the preferred data LIF and iSCSI targets
 
 | /api/storage/volumes
 | all
-| Volume provisioning, resize, snapshots, snapshot restore, and anti-ransomware settings
+| Creating, resizing, and deleting datastore volumes; creating, restoring, and deleting snapshots; FlexClone volumes; and VM disk restore
 
 | /api/protocols/nfs/export-policies
-| all
+| read_create_modify
 | Creating and updating export policies
 
 | /api/storage/luns
 | all
-| LUN provisioning, restore, and cleanup of cloned LUNs
+| Creating, restoring, and deleting LUNs and temporary LUN clones
 
 | /api/protocols/san/igroups
 | all
-| Creating and selecting initiator groups
+| Creating and validating initiator groups, and removing temporary igroups after restore
 
 | /api/protocols/san/lun-maps
 | all
-| Mapping LUNs to Proxmox hosts
+| Mapping and unmapping LUNs
 
 | /api/storage/file/clone
-| all
-| VM cloning and file-level restore
+| read_create
+| VM cloning and clone split status checks before backup
+
+| /api/private/cli/volume/snapshot/restore-file
+| read_create
+| LUN restore from a snapshot
 
 | /api/snapmirror/relationships
-| all
-| Updating SnapMirror or SnapVault after backup
+| read_create
+| Updating SnapMirror after backup. Required only when a backup policy uses this option.
 
-| /api/storage/snaplock/compliance-clocks
-| readonly
-| Validating Snapshot locking prerequisites
+| /api/storage/storage-units
+| all
+| Provisioning, backup, and restore on ASA r2 systems. Required only for ASA r2 systems.
 |===
 
 To create the role and user, complete the following steps on the ONTAP cluster:
 
-. Create the REST role, repeating the command for each endpoint in the table:
+. Create the REST role, repeating the command for each endpoint and access level in the table:
 +
 [source,cli]
 ----
@@ -163,7 +169,7 @@ security login rest-role create -vserver <cluster_or_svm_name> -role smp_role -a
 security login create -vserver <cluster_or_svm_name> -user-or-group-name smp_user -application http -authentication-method password -role smp_role
 ----
 
-When you add ONTAP to SMP by using the SVM management LIF, cluster-scoped endpoints such as `/api/cluster` and `/api/storage/aggregates` aren't available. Assign the aggregates that SMP can use to the SVM by using the `vserver add-aggregates` command.
+When you add ONTAP to SMP by using the SVM management LIF, create the role and user on the SVM. Assign the aggregates that SMP can use to the SVM by using the `vserver add-aggregates` command, so that they're available during provisioning.
 
 == Install and set up Storage Manager for Proxmox
 
