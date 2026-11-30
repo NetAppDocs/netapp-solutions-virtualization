@@ -94,7 +94,7 @@ To get started with SMP, use a Windows operating system on a designated virtual 
 
 .Steps
 
-. Download the SMP package (~17MB) from the https://console.bluexp.netapp.com/automationHub[NetApp Console Automation hub^].
+. Download the SMP package (~17MB) from the https://console.netapp.com/automationHub[NetApp Console Automation hub^].
 +
 .View SMP download page
 [%collapsible]
